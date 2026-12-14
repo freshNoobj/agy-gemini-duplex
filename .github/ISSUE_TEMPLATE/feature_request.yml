@@ -1,0 +1,26 @@
+name: Feature Request
+description: Propose a new capability or workflow improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Workflow Gap
+      placeholder: What workflow are you trying to streamline?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      placeholder: Describe the expected tool, skill, or Sidecar panel behavior.
+    validations:
+      required: true
+  - type: checkboxes
+    id: compliance
+    attributes:
+      label: Compliance Check
+      options:
+        - label: This feature does not require cookie scraping, private API reverse-engineering, or CAPTCHA bypass.
+          required: true

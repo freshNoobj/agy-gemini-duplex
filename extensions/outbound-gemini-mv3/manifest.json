@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "AGY Gemini Duplex — Outbound Bridge",
+  "version": "0.1.0",
+  "description": "Outbound-only Gemini Web bridge for agy-gemini-duplex. Acts exclusively on #agy-out= managed tabs; no cookie scraping, no private APIs, no inline image payloads.",
+  "permissions": ["tabs", "storage", "downloads"],
+  "host_permissions": ["https://gemini.google.com/*"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "AGY Gemini Duplex — Outbound Bridge",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://gemini.google.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "world": "ISOLATED"
+    }
+  ]
+}

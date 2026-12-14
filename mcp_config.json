@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "duplex": {
+      "command": "node",
+      "args": ["./mcp/src/index.js"],
+      "env": {
+        "DUPLEX_PORT": "8789",
+        "DUPLEX_CDP_PORT": "9333"
+      }
+    }
+  }
+}

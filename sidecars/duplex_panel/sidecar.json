@@ -1,0 +1,20 @@
+{
+  "command": "node",
+  "args": [
+    "entry.mjs"
+  ],
+  "display_name": "AGY Gemini Duplex",
+  "description": "双向低风险省 Token 三通路控制台（Outbound Web Gemini #agy-out=*、Google Flow / Flow Music CDP 9333、Inbound 审批岛与工作区互斥锁，支持中英文切换）",
+  "has_web_ui": true,
+  "restart_policy": "always",
+  "ui_config": {
+    "display_name": "AGY Gemini Duplex",
+    "views": [
+      {
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
+        "path": "/",
+        "title": "AGY Gemini Duplex"
+      }
+    ]
+  }
+}

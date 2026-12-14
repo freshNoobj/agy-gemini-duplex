@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+*.log
+*.tmp
+.duplex-out/
+.agy-gemini-duplex/
+diagnostics-*.zip
+.DS_Store
+Thumbs.db
+
+# Generated Flow / Flow Music media (workspace-local output)
+agy-duplex-media/
+

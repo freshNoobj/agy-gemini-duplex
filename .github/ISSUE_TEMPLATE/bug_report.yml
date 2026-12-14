@@ -1,0 +1,60 @@
+name: Bug Report
+description: Report a bug in agy-gemini-duplex (please attach sanitized diagnostics only)
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please use **Duplex Sidecar -> Export Sanitized Diagnostics** or `/duplex-ops` so personal paths, cookies, and API keys are stripped before posting.
+  - type: input
+    id: version
+    attributes:
+      label: Plugin Version
+      placeholder: "v0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - Windows 11
+        - Windows 10
+        - macOS
+        - Linux
+    validations:
+      required: true
+  - type: input
+    id: runtime
+    attributes:
+      label: Node.js & Browser Version
+      placeholder: "Node v22.x / Chrome 13x or Brave"
+    validations:
+      required: true
+  - type: dropdown
+    id: channel
+    attributes:
+      label: Affected Channel
+      options:
+        - Outbound Reasoning (Web Gemini)
+        - Outbound Media (Google Flow)
+        - Outbound Music (Flow Music)
+        - Inbound Local Control (Remote MCP)
+        - Sidecar Control Panel / Updater
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce & Sanitized Error Summary
+      placeholder: Paste sanitized output from duplex_diagnostics here.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy Check
+      options:
+        - label: I confirmed no `.env`, API keys, cookies, or personal file paths are included.
+          required: true

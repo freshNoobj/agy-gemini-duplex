@@ -1,0 +1,39 @@
+{
+  "name": "agy-gemini-duplex",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Bidirectional, low-risk Antigravity plugin designed to maximize your Google Pro (Google AI Pro) subscription quota across Web Gemini, Google Flow, Flow Music, and opt-in Inbound local control — pure Node.js 22+ ESM with zero runtime dependencies.",
+  "license": "GPL-3.0-or-later",
+  "homepage": "https://github.com/freshNoobj/agy-gemini-duplex#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/freshNoobj/agy-gemini-duplex.git"
+  },
+  "bugs": {
+    "url": "https://github.com/freshNoobj/agy-gemini-duplex/issues"
+  },
+  "keywords": [
+    "antigravity",
+    "mcp",
+    "model-context-protocol",
+    "gemini",
+    "google-ai-pro",
+    "google-flow",
+    "flow-music",
+    "chrome-extension",
+    "cdp",
+    "nodejs"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node mcp/src/index.js",
+    "sidecar": "node mcp/src/sidecar/server.js",
+    "test": "node --test tests",
+    "verify:compliance": "node scripts/verify-compliance.js",
+    "verify:plugin": "node scripts/verify-plugin.js",
+    "verify:all": "npm test && npm run verify:compliance && npm run verify:plugin"
+  }
+}

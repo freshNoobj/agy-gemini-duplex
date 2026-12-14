@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "AGY Gemini Duplex — Inbound Approval Island",
+  "version": "0.1.0",
+  "description": "Inbound-only human approval island for agy-gemini-duplex. Native Messaging approvals, no auto-approval, no cookie access, and never mounted on #agy-out= tabs.",
+  "permissions": ["nativeMessaging", "storage", "tabs"],
+  "host_permissions": ["https://gemini.google.com/*"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://gemini.google.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "world": "ISOLATED"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["styles.css"],
+      "matches": ["https://gemini.google.com/*"]
+    }
+  ]
+}

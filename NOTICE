@@ -1,0 +1,99 @@
+agy-gemini-duplex
+Copyright (c) 2026 agy-gemini-duplex contributors (https://github.com/freshNoobj/agy-gemini-duplex)
+Licensed under the GNU General Public License v3.0 or later (GPL-3.0-or-later).
+
+================================================================================
+UPSTREAM OPEN-SOURCE ATTRIBUTIONS & LICENSE BOUNDARIES
+================================================================================
+
+This project integrates concepts, protocols, and adapted components from the
+following permissively licensed or GPLv3-compatible open-source projects.
+All combined distributions of this repository are governed by GPL-3.0-or-later.
+Each modified file retains its upstream copyright header and GPLv3 §5(a)
+modification notice.
+
+1. Outbound Web Gemini Reasoning & Anti-Risk Base (Channel 1)
+   - Upstream:
+     * https://github.com/MarkDonish/agy-gemini-mcp (GPL-3.0-or-later)
+     * Based on Antigravity Universal AI Bridge v2.2.1
+       (https://github.com/Eyad-Eladawy/antigravity-universal-ai-bridge)
+       Upstream copyright (C) 2026 Eyad / Trignod.ai
+   - License: GPL-3.0-or-later (see LICENSE and LICENSES/GPL-3.0-or-later.txt)
+   - Scope: Chrome MV3 extension DOM automation, streaming quiescence detection,
+     concurrency locking, FIFO queue, review/auto-send toggle, CAPTCHA/login
+     fast circuit-breaker, isolated #agy-out=<session_key> session tabs, and
+     pure Node.js loopback WebSocket hub.
+   - Compliance: Original copyright notices and GPLv3 §5(a) modification headers
+     are preserved on all adapted files.
+
+2. Outbound Google Flow Deterministic CDP Media Base (Channel 2)
+   - Upstream:
+     * https://github.com/MuntasirMalek/google_flow_on_antigravity (ISC)
+     * https://github.com/GTAI-1/flow-mcp (ISC)
+     * Copyright (c) 2026 GTAI-1 (original flow-mcp)
+     * Copyright (c) 2026 Muntasir Malek (google_flow_on_antigravity enhancements)
+   - License: ISC (see LICENSES/ISC-flow-mcp.txt)
+   - License verification note (ISC for GTAI-1/flow-mcp): the upstream repository
+     declares `"license": "ISC"` in its `package.json`, and the full ISC text with
+     both copyright holders above is vendored verbatim at
+     LICENSES/ISC-flow-mcp.txt. No `LICENSE` file, SPDX header, or `NOTICE` in that
+     upstream overrides the package.json declaration. Re-check the upstream
+     `package.json` + vendored ISC text if this channel's provenance is ever revised;
+     a channel derived from an unlicensed repository is not acceptable.
+   - Scope: Pure Node.js Chrome DevTools Protocol (CDP) client, isolated Chrome
+     profile (port 9333), English locale pinning, Nano Banana / Veo / Flow Music
+     automation, Browser.downloadProgress anti-stall monitor, 4-failure circuit
+     breaker, credit-cap checks, optional local ffmpeg GIF export, and optional
+     gdrive CLI archiving.
+
+3. Inbound Web Gemini Local PC Control Base (Channel 3)
+   - Upstream:
+     * https://github.com/Sword-New-New/Gemini-Bridge (MIT)
+     * Copyright (c) 2026 Sword-New-New
+   - License: MIT (see LICENSES/MIT-Gemini-Bridge.txt)
+   - Scope: Chrome MV3 closed Shadow DOM Diff & command-prefix approval island
+     extension (strictly skipping #agy-out=* tabs) and Native Messaging v1
+     protocol framing (docs/PROTOCOL.md). Local backend re-implemented in pure
+     Node.js 22+ ESM with opt-in Remote MCP and WorkspaceLockBroker write locks.
+   - Documentation provenance: `docs/PROTOCOL.md` is an *upstream reference
+     document* describing the Native Messaging v1 framing convention. It is not a
+     file of this repository and is not required for this project to run, build, or
+     pass its tests; the authoritative framing implementation here is
+     mcp/src/inbound/native-host.js under GPL-3.0-or-later. Referencing it creates
+     no distribution obligation beyond the MIT attribution recorded above.
+   - Policy Boundary: Inbound remains strictly user-initiated and locally
+     approved; never auto-triggered by Outbound sessions.
+
+================================================================================
+STRICT PROHIBITIONS (COMPLIANCE RED LINES)
+================================================================================
+- Zero source code or text may be copied from repositories without an explicit
+  OSI-approved open-source license.
+- Zero cookie scraping, private HTTP API reverse-engineering, or authentication
+  / CAPTCHA bypass mechanisms are permitted.
+- Zero base64 image blobs over WebSocket; all generated media passes via local
+  file paths only.
+
+================================================================================
+ARCHITECTURAL INSPIRATIONS & REFERENCES (IDEAS ONLY, CLEAN-ROOM IMPLEMENTATION)
+================================================================================
+
+The following MIT-licensed open-source projects inspired specific engineering
+patterns implemented independently from scratch in this repository (zero source
+code copied):
+
+- M0tasy/gemini-web-bot (MIT, https://github.com/M0tasy/gemini-web-bot)
+  Inspired soft-routing guidance (read-only thinking vs. local execution),
+  newline-faithful Markdown DOM extraction, early-exit send detection, and
+  anti-background-throttling Chrome launch flags.
+
+- Mitanshp5/Google-Flow_MCP (MIT, https://github.com/Mitanshp5/Google-Flow_MCP)
+  Inspired the local FFmpeg 4x2 video contact-sheet inspection helper.
+
+- Manimaran-tech/bridge (MIT, https://github.com/Manimaran-tech/bridge)
+  Inspired the Sidecar UX notice regarding Quick Tunnel domain rotation and
+  Gemini Web Connectors "Always allow" authorization resets.
+
+- ooples/token-optimizer-mcp (MIT, https://github.com/ooples/token-optimizer-mcp)
+  Inspired the honest local usage-ledger discipline (explicit heuristic
+  estimates, zero fabricated savings on reverse channels, 0 token tax).

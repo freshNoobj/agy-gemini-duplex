@@ -1,0 +1,18 @@
+{
+  "name": "agy-gemini-duplex-mcp",
+  "version": "0.1.0",
+  "description": "Pure Node.js MCP server, security guard, and sidecar daemon for agy-gemini-duplex",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "main": "./src/index.js",
+  "scripts": {
+    "start": "node ./src/index.js",
+    "test": "node --test ../tests",
+    "verify:compliance": "node ../scripts/verify-compliance.js",
+    "verify:plugin": "node ../scripts/verify-plugin.js",
+    "verify:all": "npm test && npm run verify:compliance && npm run verify:plugin"
+  }
+}

@@ -1,0 +1,30 @@
+name: Web DOM Selector Broken
+description: Report UI/DOM changes on gemini.google.com, flow.google.com, or flowmusic.app
+title: "[DOM]: "
+labels: ["dom-selector", "upstream-ui-change"]
+body:
+  - type: dropdown
+    id: site
+    attributes:
+      label: Target Website
+      options:
+        - gemini.google.com (Outbound Reasoning / Image)
+        - gemini.google.com (Inbound Approval Island)
+        - flow.google.com (Nano Banana / Veo / GIF)
+        - www.flowmusic.app (Flow Music)
+    validations:
+      required: true
+  - type: input
+    id: step
+    attributes:
+      label: Failing Action / Selector Stage
+      placeholder: "e.g., Model dropdown switch, Download button click, Prompt submit"
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Observed UI Change & Sanitized Diagnostics
+      placeholder: Describe what changed on the webpage (avoid sharing account-identifying screenshots).
+    validations:
+      required: true

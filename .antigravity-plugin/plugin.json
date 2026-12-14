@@ -1,0 +1,15 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "agy-gemini-duplex",
+  "displayName": "AGY Gemini Duplex",
+  "version": "0.1.0",
+  "description": "Bidirectional, low-risk, token-saving Antigravity plugin uniting Outbound Web Gemini/Flow/Flow Music automation with Inbound local PC control.",
+  "license": "GPL-3.0-or-later",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "/duplex-ask 帮我复审当前变更的架构风险并给出修改建议",
+    "/duplex-flow 生成 3 张产品概念图并归档到 Google Drive",
+    "/duplex-music 生成一段轻快的 Lo-Fi 编程背景音乐",
+    "/duplex-ops 检查三通路状态并确认是否有新版本"
+  ]
+}
