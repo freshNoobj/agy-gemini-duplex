@@ -24,13 +24,10 @@ jobs:
           node-version: "22"
 
       - name: Run unit tests
-        working-directory: mcp
         run: npm test
 
       - name: Run open-source compliance audit
-        working-directory: mcp
         run: npm run verify:compliance
 
       - name: Validate Antigravity plugin structure
-        working-directory: mcp
         run: npm run verify:plugin
