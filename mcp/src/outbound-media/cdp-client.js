@@ -112,7 +112,7 @@ function isThenable(value) {
  * @param {string} value
  * @returns {string}
  */
-function normalizeProfilePath(value) {
+export function normalizeProfilePath(value) {
   let out = String(value || '').trim();
   if (!out) return '';
   if ((out.startsWith('"') && out.endsWith('"')) || (out.startsWith("'") && out.endsWith("'"))) {

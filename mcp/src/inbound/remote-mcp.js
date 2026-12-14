@@ -294,9 +294,11 @@ async function nearestExistingAncestor(target) {
   let current = path.resolve(target);
   for (;;) {
     try {
-      const stat = await fs.promises.lstat(current);
-      if (stat.isSymbolicLink()) return fs.promises.realpath(current);
-      return current;
+      await fs.promises.lstat(current);
+      // Always resolve realpath on the existing ancestor so intermediate symlinks
+      // (e.g. macOS /var -> /private/var) and Windows 8.3 short paths (RUNNER~1)
+      // canonicalize identically to realRoot.
+      return await fs.promises.realpath(current);
     } catch {
       const parent = path.dirname(current);
       if (parent === current) return current;

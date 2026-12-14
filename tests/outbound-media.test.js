@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { CdpClient, CdpError } from '../mcp/src/outbound-media/cdp-client.js';
+import { CdpClient, CdpError, normalizeProfilePath } from '../mcp/src/outbound-media/cdp-client.js';
 import { convertVideoToGif, extractLastFrame, checkFfmpegAvailable, extractVideoContactSheet } from '../mcp/src/outbound-media/ffmpeg-gif.js';
 import { syncFileToDrive, checkGdriveAvailable } from '../mcp/src/outbound-media/gdrive-sync.js';
 import { GoogleFlowAdapter } from '../mcp/src/outbound-media/flow-adapter.js';
@@ -329,12 +329,20 @@ test('CdpClient refuses to attach when Browser.getBrowserCommandLine reports a f
   assert.equal(MockWebSocket.instances[0].closed, true);
 });
 
-test('CdpClient accepts a case-insensitive Windows --user-data-dir match', async () => {
+test('CdpClient accepts normalized --user-data-dir matches (including case-insensitive Windows paths)', async () => {
+  assert.equal(
+    normalizeProfilePath('C:\\Users\\TestUser\\AppData\\Local\\Duplex\\Profile\\'),
+    normalizeProfilePath('c:/users/testuser/appdata/local/duplex/profile')
+  );
+
   MockWebSocket.instances = [];
   const profileDir = tmpDir('cdp-profile-cmdline-match');
-  const windowsStyle = path.resolve(profileDir).replace(/\//g, '\\').toUpperCase();
+  const resolved = path.resolve(profileDir);
+  const equivalentArg = process.platform === 'win32'
+    ? resolved.replace(/\//g, '\\').toUpperCase()
+    : `${resolved}/./`;
   MockWebSocket.responder = (msg) =>
-    msg.method === 'Browser.getBrowserCommandLine' ? { arguments: [`--user-data-dir=${windowsStyle}`] } : {};
+    msg.method === 'Browser.getBrowserCommandLine' ? { arguments: [`--user-data-dir=${equivalentArg}`] } : {};
   const client = new CdpClient({
     port: 9333,
     host: '127.0.0.1',

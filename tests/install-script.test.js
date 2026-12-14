@@ -101,10 +101,13 @@ function getPowerShell() {
 function getBash() {
   if (cachedBash !== undefined) return cachedBash;
   cachedBash = null;
+  // scripts/install.sh targets POSIX hosts (macOS/Linux); Windows uses scripts/install.ps1.
+  // Running install.sh under MSYS/Git Bash on Windows hangs on path/NativeMessaging host checks.
+  if (isWindows) return cachedBash;
   /** @type {string[]} */
   const candidates = [];
   if (process.env.BASH) candidates.push(process.env.BASH);
-  candidates.push('bash', '/bin/bash', '/usr/bin/bash', 'C:\\Program Files\\Git\\bin\\bash.exe');
+  candidates.push('bash', '/bin/bash', '/usr/bin/bash');
   for (const candidate of candidates) {
     const probe = spawnSync(candidate, ['-c', 'echo ok'], { encoding: 'utf8', timeout: 60000 });
     if (probe.status === 0 && (probe.stdout ?? '').includes('ok')) {
