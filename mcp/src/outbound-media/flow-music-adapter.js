@@ -217,6 +217,7 @@ const MUSIC_READY_EXPR = String.raw`(() => {
     error: sessionError ? 'Flow Music Producer reported: Something went wrong. Please try again.' :
       (/failed|couldn.t|unable|something went wrong|error/i.test(error) ? error : ''),
     ready,
+    songCount: songMenus.length,
     generating: stopping || /generating|composing|creating|writing|rendering|%|please wait/i.test(body)
   };
 })()`;
@@ -549,6 +550,13 @@ export class FlowMusicAdapter {
       };
     }
 
+    // Snapshot how many song cards already exist in this chat thread before submitting
+    // so an older song on a reused /session/ page is never mistaken for the new generation.
+    const baselineCheck = await this._eval(MUSIC_READY_EXPR);
+    const baselineSongCount = baselineCheck && typeof baselineCheck.songCount === 'number'
+      ? baselineCheck.songCount
+      : null;
+
     const canTrustedClick = typeof this.cdpClient.clickAt === 'function';
     const filled = await this._eval(MUSIC_GENERATE_EXPR.replace('__PARAMS__', JSON.stringify({
       prompt: cleanPrompt,
@@ -603,7 +611,10 @@ export class FlowMusicAdapter {
           job.status = 'failed';
           return { ok: false, job_id: job.id, code: 'GENERATION_FAILED', message: s.error };
         }
-        if (s.ready) {
+        const hasFreshTrack = baselineSongCount !== null && typeof s.songCount === 'number'
+          ? (!s.generating && s.songCount > baselineSongCount)
+          : Boolean(s.ready);
+        if (hasFreshTrack) {
           ready = true;
           break;
         }
@@ -721,6 +732,13 @@ export class FlowMusicAdapter {
    * @returns {Promise<any>}
    */
   async _downloadAndFinalize({ format, outDir, timeoutMs, job, redactedCount = 0 }) {
+    // Snapshot how many song cards already exist in this chat thread before submitting
+    // so an older song on a reused /session/ page is never mistaken for the new generation.
+    const baselineCheck = await this._eval(MUSIC_READY_EXPR);
+    const baselineSongCount = baselineCheck && typeof baselineCheck.songCount === 'number'
+      ? baselineCheck.songCount
+      : null;
+
     const canTrustedClick = typeof this.cdpClient.clickAt === 'function';
     try { await this.cdpClient.setDownloadBehavior(outDir); } catch { /* noop */ }
 
