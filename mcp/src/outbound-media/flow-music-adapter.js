@@ -198,7 +198,16 @@ const MUSIC_READY_EXPR = String.raw`(() => {
   // ("More options for <title>") is present; failures render inline as "Something went wrong".
   const inSession = /\/session\//.test(location.pathname);
   const stopping = controls.some((el) => /stop generating|停止生成/i.test(el.getAttribute('aria-label') || txt(el)));
-  const songMenus = controls.filter((el) => /^(more options for |更多选项|更多操作)/i.test(el.getAttribute('aria-label') || el.getAttribute('title') || ''));
+  const vw = window.innerWidth || 1280;
+  const vh = window.innerHeight || 800;
+  // Only count song cards inside the central chat thread (exclude right-hand library history and bottom player bar).
+  const songMenus = controls.filter((el) => {
+    const label = (el.getAttribute('aria-label') || el.getAttribute('title') || '').trim();
+    if (!/^(more options for |更多选项|更多操作)/i.test(label)) return false;
+    if (/player controls|settings|account|filter/i.test(label)) return false;
+    const r = el.getBoundingClientRect();
+    return r.top >= 0 && r.bottom <= vh - 80 && r.left < vw * 0.78;
+  });
   const sessionError = inSession && !stopping && /something went wrong|please try again/i.test(body);
   const legacyReady = controls.some((el) => /download|下载|下載/i.test(txt(el)) || /download|下载|下載/i.test(el.getAttribute('aria-label') || '') || (el.tagName === 'A' && el.hasAttribute('download')));
   const ready = !sessionError && (legacyReady || (inSession && !stopping && songMenus.length > 0));
