@@ -151,6 +151,18 @@ test('CdpClient discovers a page target via /json/list and runs Runtime.evaluate
   assert.equal(client.isConnected(), false);
 });
 
+test('CdpClient prefers preferUrlPattern tab over an earlier generic match', async () => {
+  MockWebSocket.instances = [];
+  MockWebSocket.responder = () => ({});
+  const { client } = makeCdpClient([
+    { type: 'page', url: 'https://flow.google.com/', webSocketDebuggerUrl: 'ws://127.0.0.1:9333/devtools/page/HOME' },
+    { type: 'page', url: 'https://flow.google.com/project/abc', webSocketDebuggerUrl: 'ws://127.0.0.1:9333/devtools/page/PROJ' }
+  ]);
+  await client.connect({ targetUrlPattern: 'flow.google.com', preferUrlPattern: '/project/' });
+  assert.equal(MockWebSocket.instances[0].url, 'ws://127.0.0.1:9333/devtools/page/PROJ');
+  await client.disconnect();
+});
+
 test('CdpClient setDownloadBehavior uses Browser domain with allowAndName', async () => {
   MockWebSocket.instances = [];
   MockWebSocket.responder = () => ({});

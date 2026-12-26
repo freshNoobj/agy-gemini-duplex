@@ -195,7 +195,7 @@ const FLOW_STATE_EXPR = String.raw`(() => {
   };
   const captcha = Array.from(document.querySelectorAll('iframe[src*="recaptcha"], iframe[src*="hcaptcha"], .g-recaptcha, #captcha')).some(isRealCaptchaEl) ||
     /unusual traffic|not a robot|verify you are human|confirm you.re not a robot/i.test(body);
-  const signedIn = !/accounts\.google\.com|\/signin/i.test(url) && !/\bSign in\b/.test(body.slice(0, 4000));
+  const signedIn = !/accounts\.google\.com|\/signin/i.test(url) && !/\bSign in\b|^(?:登录|登入|登錄)$/m.test(body.slice(0, 4000));
   const loginRequired = !signedIn;
   let credits = null;
   const candidates = Array.from(document.querySelectorAll('.credit-cost-label, [class*="credit"], a, button, span'));
@@ -203,7 +203,7 @@ const FLOW_STATE_EXPR = String.raw`(() => {
     if (!el || !el.offsetWidth && !el.offsetHeight && !el.getClientRects().length) continue;
     const t = txt(el);
     if (t.length > 80) continue;
-    const m = /(\d[\d,]*)\s*(?:Google Flow\s+)?credits?\b/i.exec(t);
+    const m = /(\d[\d,]*)\s*(?:个)?(?:Google Flow\s+)?(?:credits?\b|积分|點數|点数)/i.exec(t);
     if (m) { credits = Number(m[1].replace(/,/g, '')); break; }
   }
   const tiles = Array.from(document.querySelectorAll('flow-grid-tile-container'));
@@ -211,9 +211,13 @@ const FLOW_STATE_EXPR = String.raw`(() => {
   const errorText = txt(q('flow-error-tile')) || '';
   const snack = Array.from(document.querySelectorAll('[role="alert"], .mat-mdc-snack-bar-label, .cdk-overlay-container [role="status"]'))
     .map(txt).filter(Boolean).join(' | ').slice(0, 600);
+  const docReady = document.readyState === 'complete';
+  const interactiveReady = Boolean(q('.ProseMirror')) || document.querySelectorAll('button, a[href*="/project/"]').length > 0;
+  // Support both English and Chinese Flow UIs natively so Chinese-locale accounts do not loop on ?hl=en redirects.
+  const localeOk = /(?:[?&]hl=(?:en|zh)\b)/i.test(url) || /^(en|zh)\b/i.test(lang) || lang === '';
   return {
     url,
-    localeOk: /(?:[?&]hl=en\b)/i.test(url) || lang === 'en' || lang.startsWith('en-'),
+    localeOk,
     signedIn,
     loginRequired,
     captcha,
@@ -221,6 +225,8 @@ const FLOW_STATE_EXPR = String.raw`(() => {
     tileCount: tiles.length,
     mediaCount,
     inProject: /\/project\//i.test(url),
+    docReady,
+    interactiveReady,
     errorText,
     snackbar: snack
   };
@@ -276,7 +282,10 @@ const START_EXPR = String.raw`(async () => {
   const deadline = Date.now() + 3000;
   while (Date.now() < deadline) {
     const btns = Array.from(document.querySelectorAll('button')).filter((b) => vis(b) && !b.disabled && b.getAttribute('aria-disabled') !== 'true');
-    const start = btns.find((b) => /^Start generation$/i.test(txt(b)) || /start generation/i.test(b.getAttribute('aria-label') || ''));
+    const start = btns.find((b) =>
+      /^(Start generation|开始生成|開始生成)$/i.test(txt(b)) ||
+      /start generation|开始生成|開始生成/i.test(b.getAttribute('aria-label') || '')
+    );
     if (start) {
       start.scrollIntoView({ block: 'center', inline: 'center' });
       const r = start.getBoundingClientRect();
@@ -312,14 +321,33 @@ const CREATE_PROJECT_EXPR = String.raw`(() => {
   const txt = (el) => (el && el.textContent ? el.textContent : '').replace(/\s+/g, ' ').trim();
   const vis = (el) => !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length));
   const candidates = Array.from(document.querySelectorAll('button, a')).filter((el) => vis(el) && !el.disabled && el.getAttribute('aria-disabled') !== 'true');
-  const btn = candidates.find((el) => {
+  // 1) Prefer an explicit "New project" / "Create project" / "新建项目" button
+  const newBtn = candidates.find((el) => {
     const t = txt(el);
     const aria = el.getAttribute('aria-label') || '';
-    return /\bnew project\b|\bcreate(?: a)?(?: new)? project\b/i.test(t) || /\bnew project\b|\bcreate(?: a)?(?: new)? project\b/i.test(aria);
+    const re = /\bnew project\b|\bcreate(?: a)?(?: new)? project\b|新建项目|创建项目|新项目|新增專案|建立專案/i;
+    return re.test(t) || re.test(aria);
   });
-  if (btn) {
-    btn.click();
-    return { ok: true, clicked: txt(btn) || btn.getAttribute('aria-label') || 'New project' };
+  if (newBtn) {
+    newBtn.click();
+    return { ok: true, kind: 'new', clicked: txt(newBtn) || newBtn.getAttribute('aria-label') || 'New project' };
+  }
+  // 2) Or click any existing project card/link
+  const projLink = candidates.find((el) => el.tagName === 'A' && /\/project\//i.test(el.getAttribute('href') || ''));
+  if (projLink) {
+    projLink.click();
+    return { ok: true, kind: 'existing', clicked: txt(projLink) || projLink.getAttribute('href') || 'Existing project' };
+  }
+  // 3) Or click the homepage entry CTA ("Projects" / "Quick Flows" / "Create with Flow" / "项目" / "开始创作")
+  const navBtn = candidates.find((el) => {
+    const t = txt(el);
+    const aria = el.getAttribute('aria-label') || '';
+    const re = /^(projects|quick flows|create with flow|get started|open flow|项目|所有项目|开始创作|立即体验|进入项目|專案)$/i;
+    return re.test(t) || re.test(aria);
+  });
+  if (navBtn) {
+    navBtn.click();
+    return { ok: true, kind: 'nav', clicked: txt(navBtn) || navBtn.getAttribute('aria-label') || 'Projects' };
   }
   return { ok: false, code: 'NEW_PROJECT_BUTTON_NOT_FOUND' };
 })()`;
@@ -344,17 +372,18 @@ const DOWNLOAD_EXPR = String.raw`(async () => {
   const menu =
     tile.querySelector('button[aria-haspopup="menu"]') ||
     tile.querySelector('button[aria-label*="More" i]') ||
+    tile.querySelector('button[aria-label*="更多"]') ||
     tile.querySelector('button[aria-label*="menu" i]');
   if (!menu) return { ok: false, code: 'TILE_MENU_NOT_FOUND' };
   menu.click();
   await sleep(600);
   const items = Array.from(document.querySelectorAll('[role="menuitem"], .cdk-overlay-pane button, .cdk-overlay-pane [role="menuitemradio"]')).filter(visible);
-  const dl = items.find((el) => /^Download$/i.test(txt(el)) || /\bdownload\b/i.test(txt(el)));
+  const dl = items.find((el) => /^(Download|下载|下載)$/i.test(txt(el)) || /(\bdownload\b|下载|下載)/i.test(txt(el)));
   if (!dl) return { ok: false, code: 'DOWNLOAD_MENU_ITEM_MISSING', offered: items.map(txt).slice(0, 12) };
   dl.click();
   await sleep(700);
   const subItems = Array.from(document.querySelectorAll('[role="menuitem"], .cdk-overlay-pane button')).filter(visible);
-  const quality = subItems.find((el) => /1k|original/i.test(txt(el))) || subItems.find((el) => /\b2k\b|\b4k\b|720p|1080p/i.test(txt(el)));
+  const quality = subItems.find((el) => /1k|original|原始|原图/i.test(txt(el))) || subItems.find((el) => /\b2k\b|\b4k\b|720p|1080p/i.test(txt(el)));
   if (quality) { quality.click(); await sleep(300); }
   return { ok: true };
 })()`;
@@ -375,7 +404,7 @@ const FLOW_CONFIGURE_EXPR = String.raw`(async () => {
   };
   // Close docked right-hand flow-agent-panel if open (since 2026-11-24 it hides the plain composer & Settings trigger).
   const agentClose = Array.from(document.querySelectorAll('flow-agent-panel .agent-panel-header button, flow-agent-panel button')).filter(visible)
-    .find((b) => /^Close$/i.test(b.getAttribute('aria-label') || '') || /right_panel_close/i.test(txt(b)));
+    .find((b) => /^(Close|关闭|關閉)$/i.test(b.getAttribute('aria-label') || '') || /right_panel_close/i.test(txt(b)));
   if (agentClose) {
     agentClose.click();
     await sleep(900);
@@ -383,24 +412,28 @@ const FLOW_CONFIGURE_EXPR = String.raw`(async () => {
   try { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); } catch (e) {}
   const backdrop = document.querySelector('.cdk-overlay-backdrop.cdk-overlay-backdrop-showing');
   if (backdrop) { backdrop.click(); await sleep(200); }
-  const findTrigger = () =>
-    Array.from(document.querySelectorAll('button[aria-label="Settings trigger"]')).find(visible) ||
-    Array.from(document.querySelectorAll('button')).filter(visible).find((b) => /settings trigger/i.test(b.getAttribute('aria-label') || txt(b)));
-  let trigger = findTrigger();
-  // If Flow Agent mode is active on the bottom composer, toggle it off so Settings trigger appears.
-  if (!trigger) {
-    const agentSwitch = Array.from(document.querySelectorAll('button')).filter(visible)
-      .find((b) => /^(?:Flow )?Agent$/i.test((b.getAttribute('aria-label') || '').trim()));
-    if (agentSwitch) {
-      agentSwitch.click();
-      await sleep(700);
-      trigger = findTrigger();
+  // If the caller already opened the settings popover with a trusted CDP click, skip synthetic trigger.click().
+  const hasOpenPane = Boolean(document.querySelector('.cdk-overlay-pane [role="radio"], .cdk-overlay-pane [role="menuitemradio"]'));
+  if (!hasOpenPane) {
+    const findTrigger = () =>
+      Array.from(document.querySelectorAll('button[aria-label="Settings trigger"], button[aria-label="设置触发器"], button[aria-label="設定觸發器"]')).find(visible) ||
+      Array.from(document.querySelectorAll('button')).filter(visible).find((b) => /settings trigger|设置触发器|設定觸發器/i.test(b.getAttribute('aria-label') || txt(b)));
+    let trigger = findTrigger();
+    // If Flow Agent mode is active on the bottom composer, toggle it off so Settings trigger appears.
+    if (!trigger) {
+      const agentSwitch = Array.from(document.querySelectorAll('button')).filter(visible)
+        .find((b) => /^(?:(?:Flow\s*)?Agent|(?:Flow\s*)?智能体|(?:Flow\s*)?智慧代理)$/i.test((b.getAttribute('aria-label') || '').trim()));
+      if (agentSwitch) {
+        agentSwitch.click();
+        await sleep(700);
+        trigger = findTrigger();
+      }
     }
+    if (!trigger) return { ok: false, code: 'SETTINGS_TRIGGER_NOT_FOUND', warnings, selectionFailures };
+    trigger.click();
+    await sleep(500);
   }
-  if (!trigger) return { ok: false, code: 'SETTINGS_TRIGGER_NOT_FOUND', warnings, selectionFailures };
-  trigger.click();
-  await sleep(500);
-  const modeRe = P.kind === 'image' ? /^Image$/i : /^Video$/i;
+  const modeRe = P.kind === 'image' ? /(?:^|\b|image\s*)(?:image|图片|图像|圖片|圖像)$/i : /(?:^|\b|videocam\s*)(?:video|视频|影片|視頻)$/i;
   if (!clickByText('[role="radio"], button, [role="menuitemradio"], [role="tab"]', modeRe)) {
     warnings.push('mode option not found');
     selectionFailures.push('mode');
@@ -421,7 +454,21 @@ const FLOW_CONFIGURE_EXPR = String.raw`(async () => {
     const ar = String(P.aspectRatio).trim();
     const escaped = ar.replace(/[^a-zA-Z0-9:-]/g, '\\$&');
     const arRe = new RegExp('(?:^|[^\\d])' + escaped + '(?:$|[^\\d])', 'i');
-    if (!clickByText('[role="radio"], [role="menuitemradio"], [role="menuitem"], [role="option"], button', arRe)) {
+    let arPicked = clickByText('.cdk-overlay-pane [role="radio"], .cdk-overlay-pane [role="menuitemradio"], .cdk-overlay-pane [role="menuitem"], .cdk-overlay-pane [role="option"]', arRe);
+    if (!arPicked) {
+      const arTrigger = Array.from(document.querySelectorAll('.cdk-overlay-pane button')).filter(visible)
+        .find((el) => /aspect ratio|宽高比|長寬比/i.test(el.getAttribute('aria-label') || txt(el)));
+      if (arTrigger) {
+        if (arRe.test(txt(arTrigger) + ' ' + (arTrigger.getAttribute('aria-label') || ''))) {
+          arPicked = true;
+        } else {
+          arTrigger.click();
+          await sleep(350);
+          arPicked = clickByText('[role="option"], [role="menuitem"], [role="menuitemradio"], [role="radio"], button', arRe);
+        }
+      }
+    }
+    if (!arPicked && !clickByText('[role="radio"], [role="menuitemradio"], [role="menuitem"], [role="option"], button', arRe)) {
       warnings.push('aspect_ratio option not found');
     }
   }
@@ -442,7 +489,7 @@ const FLOW_CONFIGURE_EXPR = String.raw`(async () => {
       if (!visible(el)) continue;
       const t = txt(el);
       if (!t || t.length > 80) continue;
-      const m = /^(\d[\d,]*)\s*credits?$/i.exec(t) || /(\d[\d,]*)\s*credits?\b/i.exec(t);
+      const m = /^(\d[\d,]*)\s*(?:个)?(?:credits?|积分|点数)$/i.exec(t) || /(\d[\d,]*)\s*(?:个)?(?:credits?\b|积分|点数)/i.exec(t);
       if (m) { quotedCredits = Number(m[1].replace(/,/g, '')); break; }
     }
     if (quotedCredits !== null) break;
@@ -548,6 +595,7 @@ export class GoogleFlowAdapter {
     try {
       await cdp.connect({
         targetUrlPattern: 'flow.google.com',
+        preferUrlPattern: '/project/',
         startUrl: FLOW_BASE_URL,
         autoLaunch: opts.autoLaunch === true
       });
@@ -752,7 +800,12 @@ export class GoogleFlowAdapter {
         tile = tiles[0] || null;
       }
       if (!tile) return { ok: false, code: 'TILE_NOT_FOUND' };
-      const m = tile.querySelector('button[aria-label="More options"]') || tile.querySelector('button[aria-haspopup="menu"]');
+      const m =
+        tile.querySelector('button[aria-label="More options"]') ||
+        tile.querySelector('button[aria-label="更多选项"]') ||
+        tile.querySelector('button[aria-haspopup="menu"]') ||
+        tile.querySelector('button[aria-label*="More" i]') ||
+        tile.querySelector('button[aria-label*="更多"]');
       if (!m) return { ok: false, code: 'TILE_MENU_NOT_FOUND' };
       const r = m.getBoundingClientRect();
       return { ok: true, x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
@@ -790,7 +843,7 @@ export class GoogleFlowAdapter {
             const dlPos = await this._eval(`(() => {
               const visible = (el) => !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length));
               const items = Array.from(document.querySelectorAll('[role="menuitem"], .cdk-overlay-pane button')).filter(visible);
-              const dl = items.find((el) => /\\bdownload\\b/i.test((el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim()));
+              const dl = items.find((el) => /(\\bdownload\\b|下载|下載)/i.test((el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim()));
               if (!dl) return { ok: false, code: 'DOWNLOAD_MENU_ITEM_MISSING' };
               const r = dl.getBoundingClientRect();
               return { ok: true, x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
@@ -801,7 +854,7 @@ export class GoogleFlowAdapter {
             const qualityPos = await this._eval(`(() => {
               const visible = (el) => !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length));
               const items = Array.from(document.querySelectorAll('[role="menuitem"], .cdk-overlay-pane button')).filter(visible);
-              const q = items.find((el) => /original/i.test((el.innerText || el.textContent || '').trim())) ||
+              const q = items.find((el) => /original|原始|原图/i.test((el.innerText || el.textContent || '').trim())) ||
                 items.find((el) => /\\b1k\\b|\\b2k\\b|720p|1080p/i.test((el.innerText || el.textContent || '').trim()));
               if (!q) return { ok: false };
               const r = q.getBoundingClientRect();
@@ -1139,7 +1192,15 @@ export class GoogleFlowAdapter {
         }
       }
       await this._navigate(targetUrl);
-      state = (await this._state()) || state;
+      const hydrateDeadline = this.now() + 10000;
+      while (this.now() < hydrateDeadline) {
+        await this.sleep(400);
+        const next = await this._state();
+        if (next) {
+          state = next;
+          if (state.docReady !== false && state.interactiveReady !== false) break;
+        }
+      }
     }
     if (state.loginRequired) {
       return {
@@ -1161,7 +1222,13 @@ export class GoogleFlowAdapter {
       return { ok: false, code: 'LOCALE_NOT_ENGLISH', manualActionRequired: true, message: 'Flow must be opened with hl=en before generation.' };
     }
     if (!state.inProject) {
-      const created = await this._eval(CREATE_PROJECT_EXPR);
+      let created = await this._eval(CREATE_PROJECT_EXPR);
+      if (created && created.ok && created.kind === 'nav') {
+        await this.sleep(1500);
+        const midState = await this._state();
+        if (midState) state = midState;
+        if (!state.inProject) created = await this._eval(CREATE_PROJECT_EXPR);
+      }
       if (created && created.ok) {
         const projectDeadline = this.now() + 8000;
         while (this.now() < projectDeadline) {
@@ -1178,6 +1245,30 @@ export class GoogleFlowAdapter {
       return { ok: false, code: 'PROJECT_REQUIRED', manualActionRequired: true, message: 'Open or create a Flow project in the isolated window, then retry.' };
     }
 
+    if (typeof this.cdpClient.clickAt === 'function') {
+      if (typeof this.cdpClient.send === 'function') {
+        await this.cdpClient.send('Page.bringToFront').catch(() => {});
+        await this.sleep(150);
+      }
+      const trigPos = await this._eval(`(() => {
+        const vis = (el) => !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length));
+        const txt = (el) => (el && el.textContent ? el.textContent : '').replace(/\\s+/g, ' ').trim();
+        const closeBtn = Array.from(document.querySelectorAll('flow-agent-panel .agent-panel-header button, flow-agent-panel button')).filter(vis)
+          .find((b) => /^(Close|关闭|關閉)$/i.test(b.getAttribute('aria-label') || '') || /right_panel_close/i.test(txt(b)));
+        if (closeBtn) closeBtn.click();
+        try { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); } catch (e) {}
+        const b = Array.from(document.querySelectorAll('button[aria-label="Settings trigger"], button[aria-label="设置触发器"], button[aria-label="設定觸發器"]')).find(vis) ||
+          Array.from(document.querySelectorAll('button')).filter(vis).find((el) => /settings trigger|设置触发器|設定觸發器/i.test(el.getAttribute('aria-label') || txt(el)));
+        if (!b) return null;
+        b.scrollIntoView({ block: 'center', inline: 'center' });
+        const r = b.getBoundingClientRect();
+        return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+      })()`);
+      if (trigPos && Number.isFinite(trigPos.x) && Number.isFinite(trigPos.y)) {
+        await this.cdpClient.clickAt(trigPos.x, trigPos.y);
+        await this.sleep(600);
+      }
+    }
     const configureExpr = FLOW_CONFIGURE_EXPR.replace('__PARAMS__', JSON.stringify({
       kind,
       model: model || null,

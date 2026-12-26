@@ -149,8 +149,28 @@ const MUSIC_GENERATE_EXPR = String.raw`(async () => {
       await sleep(200);
     }
   }
-  const gen = Array.from(document.querySelectorAll('button')).filter(visible)
-    .find((b) => !b.disabled && /^(generate|create|make music|create music|generate music|create song|generate song|send|send message|发送|生成|创作)$/i.test(txt(b) || b.getAttribute('aria-label') || ''));
+  let gen = Array.from(document.querySelectorAll('button')).filter(visible)
+    .find((b) => !b.disabled && /^(generate|create|make music|create music|generate music|create song|generate song|send|send message|submit|发送|生成|创作)$/i.test(txt(b) || b.getAttribute('aria-label') || ''));
+  // Dec-2026 Producer · Side chat UI: the send button is an unlabeled circular arrow button
+  // on the right side of the composer container next to the "Message Producer" input.
+  if (!gen) {
+    const scope = box.closest('form') || (box.parentElement && box.parentElement.parentElement) || document.body;
+    const localBtns = Array.from(scope.querySelectorAll('button')).filter((b) => visible(b) && !b.disabled && b.getAttribute('aria-disabled') !== 'true');
+    const submitBtn = localBtns.find((b) => b.getAttribute('type') === 'submit');
+    if (submitBtn) {
+      gen = submitBtn;
+    } else {
+      const boxRect = box.getBoundingClientRect();
+      gen = localBtns
+        .filter((b) => {
+          const r = b.getBoundingClientRect();
+          const label = (txt(b) + ' ' + (b.getAttribute('aria-label') || '')).toLowerCase();
+          if (/attach|upload|add|mic|voice|record|plus|\+|菜单|语音|附件/.test(label)) return false;
+          return r.left >= boxRect.left + boxRect.width * 0.4 && Math.abs((r.top + r.height / 2) - (boxRect.top + boxRect.height / 2)) <= Math.max(60, boxRect.height);
+        })
+        .sort((a, b) => b.getBoundingClientRect().left - a.getBoundingClientRect().left)[0] || null;
+    }
+  }
   if (!gen) return { ok: false, code: 'GENERATE_BUTTON_NOT_FOUND' };
   if (P.deferClick) {
     // Flow Music's Producer chat rejects synthetic .click() ("Something went wrong"); the caller performs a
@@ -196,9 +216,33 @@ const MUSIC_READY_EXPR = String.raw`(() => {
 const MUSIC_TRACK_MENU_EXPR = String.raw`(() => {
   const visible = (el) => !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length));
   const labelOf = (el) => (el.getAttribute('aria-label') || el.getAttribute('title') || '').trim();
-  const menus = Array.from(document.querySelectorAll('button[aria-label], button[title]')).filter(visible)
-    .filter((el) => /^(more options for |更多选项|更多操作)/i.test(labelOf(el)));
-  const m = menus[menus.length - 1];
+  const isExcluded = (el, label) => {
+    if (el.getAttribute('aria-haspopup') === 'dialog') return true;
+    return /player controls|settings|account|filter|add audio|more actions|筛选|设置|播放器控制/i.test(label);
+  };
+  const buttons = Array.from(document.querySelectorAll('button[aria-label], button[title]')).filter(visible);
+  const trackMenus = buttons.filter((el) => {
+    const label = labelOf(el);
+    if (!label || isExcluded(el, label)) return false;
+    return /^(more options for |更多选项|更多操作)/i.test(label);
+  });
+  if (!trackMenus.length) return { ok: false, code: 'TRACK_MENU_NOT_FOUND' };
+  const vw = window.innerWidth || 1280;
+  const vh = window.innerHeight || 800;
+  // Prefer the latest generated song card inside the central Producer chat thread,
+  // excluding the bottom player bar (older playing song) and right-hand library sidebar.
+  const chatMenus = trackMenus.filter((el) => {
+    const r = el.getBoundingClientRect();
+    return r.top >= 0 && r.bottom <= vh - 80 && r.left < vw * 0.78;
+  });
+  let m = chatMenus.length ? chatMenus[chatMenus.length - 1] : null;
+  if (!m) {
+    // Fallback: newest track at the top of the right-hand library list (excluding bottom player bar).
+    const sidebarMenus = trackMenus
+      .filter((el) => el.getBoundingClientRect().bottom <= vh - 80)
+      .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+    m = sidebarMenus[0] || trackMenus[trackMenus.length - 1];
+  }
   if (!m) return { ok: false, code: 'TRACK_MENU_NOT_FOUND' };
   m.scrollIntoView({ block: 'center' });
   const r = m.getBoundingClientRect();
@@ -208,8 +252,8 @@ const MUSIC_TRACK_MENU_EXPR = String.raw`(() => {
 
 const MUSIC_DL_SUBMENU_EXPR = String.raw`(() => {
   const visible = (el) => !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length));
-  const item = Array.from(document.querySelectorAll('[role="menuitem"]')).filter(visible)
-    .find((el) => /^(download|下载|下載)$/i.test((el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim()));
+  const candidates = Array.from(document.querySelectorAll('[role="menuitem"], [role="menu"] button, [data-radix-collection-item]')).filter(visible);
+  const item = candidates.find((el) => /(\bdownload\b|下载|下載)/i.test((el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim()));
   if (!item) return { ok: false, code: 'DOWNLOAD_MENU_ITEM_MISSING' };
   const r = item.getBoundingClientRect();
   return { ok: true, left: Math.round(r.left + 4), x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
@@ -219,11 +263,13 @@ const MUSIC_FORMAT_ITEM_EXPR = String.raw`(() => {
   const P = __PARAMS__;
   const visible = (el) => !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length));
   const re = new RegExp('^' + P.format + '$|\\b' + P.format + '\\b', 'i');
-  const item = Array.from(document.querySelectorAll('[role="menuitem"]')).filter(visible)
-    .find((el) => re.test((el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim()));
+  const candidates = Array.from(document.querySelectorAll('[role="menuitem"], [role="menu"] button, [data-radix-collection-item]')).filter(visible);
+  const item = candidates.find((el) => re.test((el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim()));
   if (!item) return { ok: false, code: 'FORMAT_MENU_ITEM_MISSING' };
   const r = item.getBoundingClientRect();
-  return { ok: true, x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+  // Trigger DOM click while pointer stays safely over the parent "Download" item so Radix never closes the submenu.
+  try { item.click(); } catch (e) {}
+  return { ok: true, clicked: true, x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
 })()`;
 
 const MUSIC_DOWNLOAD_EXPR = String.raw`(() => {
@@ -335,9 +381,11 @@ export class FlowMusicAdapter {
         await pause(750);
         const item = await this._eval(MUSIC_FORMAT_ITEM_EXPR.replace('__PARAMS__', JSON.stringify({ format })));
         if (!item || item.ok !== true) throw new Error((item && (item.code || item.__error)) || 'FORMAT_MENU_ITEM_MISSING');
-        await this.cdpClient.moveMouse(item.x, item.y);
-        await pause(150);
-        await this.cdpClient.clickAt(item.x, item.y);
+        if (item.clicked !== true) {
+          await this.cdpClient.moveMouse(item.x, item.y);
+          await pause(150);
+          await this.cdpClient.clickAt(item.x, item.y);
+        }
         return;
       } catch (err) {
         lastError = err;
@@ -360,6 +408,7 @@ export class FlowMusicAdapter {
     try {
       await cdp.connect({
         targetUrlPattern: 'flowmusic.app',
+        preferUrlPattern: '/session/',
         startUrl: FLOW_MUSIC_URL,
         autoLaunch: opts.autoLaunch === true
       });

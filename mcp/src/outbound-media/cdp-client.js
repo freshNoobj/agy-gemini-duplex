@@ -551,15 +551,37 @@ export class CdpClient {
   }
 
   /**
+   * Select the best matching page target: prefer one matching `preferUrlPattern`
+   * (e.g. an already-open `/project/` or `/session/` tab) before falling back to
+   * the first target matching `targetUrlPattern`.
+   * @param {any[]} targets
+   * @param {{ targetUrlPattern?: string | RegExp | ((url: string) => boolean), preferUrlPattern?: string | RegExp | ((url: string) => boolean) }} options
+   * @returns {any}
+   */
+  _pickTarget(targets, options) {
+    if (!Array.isArray(targets)) return undefined;
+    const matched = targets.filter((item) => this._matchesTarget(item, options));
+    if (matched.length === 0) return undefined;
+    if (options && options.preferUrlPattern !== undefined && options.preferUrlPattern !== null) {
+      const preferred = matched.find((item) =>
+        this._matchesTarget(item, { targetUrlPattern: options.preferUrlPattern })
+      );
+      if (preferred) return preferred;
+    }
+    return matched[0];
+  }
+
+  /**
    * Connect to a page target over raw CDP WebSocket.
    * @param {{
    *   targetUrlPattern?: string | RegExp | ((url: string) => boolean),
+   *   preferUrlPattern?: string | RegExp | ((url: string) => boolean),
    *   startUrl?: string,
    *   autoLaunch?: boolean
    * }} [options]
    * @returns {Promise<this>}
    */
-  async connect({ targetUrlPattern, startUrl = DEFAULT_START_URL, autoLaunch = false } = {}) {
+  async connect({ targetUrlPattern, preferUrlPattern, startUrl = DEFAULT_START_URL, autoLaunch = false } = {}) {
     if (this.isConnected()) return this;
 
     let version = null;
@@ -582,10 +604,10 @@ export class CdpClient {
       this._profileOwnership = { verified: true, source: 'launchChrome' };
     }
 
-    const matchOptions = { targetUrlPattern };
+    const matchOptions = { targetUrlPattern, preferUrlPattern };
     let targets = await this._httpJson('/json/list');
     /** @type {any} */
-    let target = Array.isArray(targets) ? targets.find((item) => this._matchesTarget(item, matchOptions)) : undefined;
+    let target = this._pickTarget(targets, matchOptions);
 
     if (!target && startUrl) {
       // Newer Chrome builds require PUT for /json/new.
@@ -603,7 +625,7 @@ export class CdpClient {
         target = created;
       } else {
         targets = await this._httpJson('/json/list');
-        target = Array.isArray(targets) ? targets.find((item) => this._matchesTarget(item, matchOptions)) : undefined;
+        target = this._pickTarget(targets, matchOptions);
         if (!target && Array.isArray(targets)) {
           target = targets.find((item) => item && item.type === 'page');
         }
