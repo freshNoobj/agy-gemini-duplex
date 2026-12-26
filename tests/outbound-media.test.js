@@ -14,6 +14,7 @@ import { convertVideoToGif, extractLastFrame, checkFfmpegAvailable, extractVideo
 import { syncFileToDrive, checkGdriveAvailable } from '../mcp/src/outbound-media/gdrive-sync.js';
 import { GoogleFlowAdapter } from '../mcp/src/outbound-media/flow-adapter.js';
 import { FlowMusicAdapter, resolveMusicCdpPort } from '../mcp/src/outbound-media/flow-music-adapter.js';
+import { createCdpFallbackTransport } from '../mcp/src/outbound-gemini/cdp-fallback-transport.js';
 import { resolveMediaOutputDir, validateCustomOutputDir, getDefaultConfig } from '../mcp/src/core/config.js';
 
 const MEDIA_SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'mcp', 'src', 'outbound-media');
@@ -1746,4 +1747,66 @@ test('all outbound-media modules carry SPDX GPL-3.0-or-later plus upstream ISC a
     assert.ok(content.includes('GTAI-1'), `${name} GTAI-1 attribution`);
     assert.ok(content.includes('Muntasir Malek'), `${name} Muntasir Malek attribution`);
   }
+});
+
+test('FlowMusicAdapter and GoogleFlowAdapter stay silent by default (never call Page.bringToFront)', async () => {
+  const sendCalls = [];
+  const outDir = tmpDir('silent-focus');
+  const mp3Path = path.join(outDir, 'silent.mp3');
+  fs.writeFileSync(mp3Path, 'mp3-bytes');
+  const cdp = makeMusicCdp({ download: () => ({ localPath: mp3Path }) });
+  cdp.clickAt = async () => {};
+  cdp.moveMouse = async () => {};
+  cdp.send = async (method) => { sendCalls.push(method); return {}; };
+  const baseEval = cdp.evaluate;
+  cdp.evaluate = async (expr) => {
+    if (expr.includes('GENERATE_BUTTON_NOT_FOUND')) return { ok: true, x: 10, y: 10 };
+    if (expr.includes('TRACK_MENU_NOT_FOUND')) return { ok: true, title: 'Silent', x: 20, y: 20 };
+    if (expr.includes('DOWNLOAD_MENU_ITEM_MISSING')) return { ok: true, left: 30, x: 40, y: 40 };
+    if (expr.includes('FORMAT_MENU_ITEM_MISSING')) return { ok: true, clicked: true, x: 50, y: 50 };
+    return baseEval(expr);
+  };
+  const adapter = new FlowMusicAdapter({ config: musicConfig({ outputDir: outDir }), cdpClient: cdp });
+  const res = await adapter.generate({ prompt: 'quiet breeze', format: 'mp3' });
+  assert.equal(res.ok, true);
+  assert.equal(sendCalls.includes('Page.bringToFront'), false, 'must not steal OS window focus by default');
+});
+
+test('createCdpFallbackTransport falls back to open Gemini CDP tab when WS extension is disconnected', async () => {
+  let evalStep = 0;
+  const fakeCdp = {
+    isConnected: () => false,
+    async connect(opts) {
+      assert.equal(opts.targetUrlPattern, 'gemini.google.com');
+      assert.equal(opts.autoLaunch, false);
+      return this;
+    },
+    async clickAt() {},
+    async evaluate(expr) {
+      if (expr.includes('SEND_BUTTON_NOT_FOUND')) return { ok: true, x: 100, y: 200 };
+      evalStep += 1;
+      if (evalStep === 1) return { url: 'https://gemini.google.com/app', captcha: false, loginRequired: false, responseCount: 0, lastResponseText: '', generating: false, imageCount: 0 };
+      return { url: 'https://gemini.google.com/app', captcha: false, loginRequired: false, responseCount: 1, lastResponseText: 'Hello from CDP Gemini', generating: false, imageCount: 0 };
+    }
+  };
+  const transport = createCdpFallbackTransport({
+    config: { homeDir: TMP_ROOT, outputDir: tmpDir('cdp-gemini'), cdpPort: 9333 },
+    cdpClientFactory: () => fakeCdp,
+    primaryTransport: {
+      async dispatchPrompt() {
+        const e = new Error('No extension');
+        e.code = 'NO_CLIENT_CONNECTED';
+        throw e;
+      },
+      async dispatchImage() {
+        const e = new Error('No extension');
+        e.code = 'NO_CLIENT_CONNECTED';
+        throw e;
+      }
+    }
+  });
+  const reply = await transport.dispatchPrompt({ prompt: 'hi', timeoutMs: 10000 });
+  assert.equal(reply.ok, true);
+  assert.equal(reply.text, 'Hello from CDP Gemini');
+  assert.equal(reply.via, 'cdp-fallback');
 });

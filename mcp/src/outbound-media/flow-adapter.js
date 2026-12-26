@@ -819,7 +819,7 @@ export class GoogleFlowAdapter {
         stallTimeoutMs: 90000,
         triggerFn: async () => {
           if (typeof this.cdpClient.moveMouse === 'function' && typeof this.cdpClient.clickAt === 'function') {
-            if (typeof this.cdpClient.send === 'function') {
+            if (this.config && this.config.bringToFront === true && typeof this.cdpClient.send === 'function') {
               await this.cdpClient.send('Page.bringToFront').catch(() => {});
               await this.sleep(200);
             }
@@ -1246,7 +1246,7 @@ export class GoogleFlowAdapter {
     }
 
     if (typeof this.cdpClient.clickAt === 'function') {
-      if (typeof this.cdpClient.send === 'function') {
+      if (this.config && this.config.bringToFront === true && typeof this.cdpClient.send === 'function') {
         await this.cdpClient.send('Page.bringToFront').catch(() => {});
         await this.sleep(150);
       }

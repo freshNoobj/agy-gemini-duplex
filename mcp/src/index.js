@@ -11,6 +11,7 @@ import { buildSanitizedDiagnostics } from './core/diagnostics.js';
 import { WorkspaceLockBroker } from './core/lock-broker.js';
 import { OutboundGeminiWsHub, OUTBOUND_TOKEN_FILE } from './outbound-gemini/ws-hub.js';
 import { OutboundGeminiCoordinator } from './outbound-gemini/coordinator.js';
+import { createCdpFallbackTransport } from './outbound-gemini/cdp-fallback-transport.js';
 import { GoogleFlowAdapter } from './outbound-media/flow-adapter.js';
 import { FlowMusicAdapter } from './outbound-media/flow-music-adapter.js';
 import { ApprovalEngine } from './inbound/approval-engine.js';
@@ -170,7 +171,10 @@ const outboundWsHub = new OutboundGeminiWsHub({
 });
 const outboundCoordinator = new OutboundGeminiCoordinator({
   config,
-  transport: outboundWsHub.createTransport()
+  transport: createCdpFallbackTransport({
+    primaryTransport: outboundWsHub.createTransport(),
+    config
+  })
 });
 const flowAdapter = new GoogleFlowAdapter({ config });
 const flowMusicAdapter = new FlowMusicAdapter({ config });

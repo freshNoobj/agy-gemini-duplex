@@ -208,6 +208,9 @@ const MUSIC_READY_EXPR = String.raw`(() => {
     const r = el.getBoundingClientRect();
     return r.top >= 0 && r.bottom <= vh - 80 && r.left < vw * 0.78;
   });
+  const songTitles = songMenus
+    .map((el) => (el.getAttribute('aria-label') || el.getAttribute('title') || '').replace(/^(more options for |更多选项[：:\s]*|更多操作[：:\s]*)/i, '').trim())
+    .filter(Boolean);
   const sessionError = inSession && !stopping && /something went wrong|please try again/i.test(body);
   const legacyReady = controls.some((el) => /download|下载|下載/i.test(txt(el)) || /download|下载|下載/i.test(el.getAttribute('aria-label') || '') || (el.tagName === 'A' && el.hasAttribute('download')));
   const ready = !sessionError && (legacyReady || (inSession && !stopping && songMenus.length > 0));
@@ -218,7 +221,8 @@ const MUSIC_READY_EXPR = String.raw`(() => {
       (/failed|couldn.t|unable|something went wrong|error/i.test(error) ? error : ''),
     ready,
     songCount: songMenus.length,
-    generating: stopping || /generating|composing|creating|writing|rendering|%|please wait/i.test(body)
+    songTitles,
+    generating: stopping || /generating|composing|creating|writing|rendering|%|please wait|coming up/i.test(body)
   };
 })()`;
 
@@ -355,6 +359,8 @@ export class FlowMusicAdapter {
   }
 
   async _bringToFront() {
+    // Silent background mode by default: never steal OS window/mouse focus unless explicitly opted in.
+    if (!this.config || this.config.bringToFront !== true) return;
     if (typeof this.cdpClient.send !== 'function') return;
     try { await this.cdpClient.send('Page.bringToFront'); } catch { /* best effort */ }
     await new Promise((resolve) => setTimeout(resolve, 200));
@@ -550,12 +556,15 @@ export class FlowMusicAdapter {
       };
     }
 
-    // Snapshot how many song cards already exist in this chat thread before submitting
+    // Snapshot how many song cards and titles already exist in this chat thread before submitting
     // so an older song on a reused /session/ page is never mistaken for the new generation.
     const baselineCheck = await this._eval(MUSIC_READY_EXPR);
     const baselineSongCount = baselineCheck && typeof baselineCheck.songCount === 'number'
       ? baselineCheck.songCount
       : null;
+    const baselineTitles = new Set(
+      baselineCheck && Array.isArray(baselineCheck.songTitles) ? baselineCheck.songTitles : []
+    );
 
     const canTrustedClick = typeof this.cdpClient.clickAt === 'function';
     const filled = await this._eval(MUSIC_GENERATE_EXPR.replace('__PARAMS__', JSON.stringify({
@@ -611,10 +620,13 @@ export class FlowMusicAdapter {
           job.status = 'failed';
           return { ok: false, job_id: job.id, code: 'GENERATION_FAILED', message: s.error };
         }
+        const currentTitles = Array.isArray(s.songTitles) ? s.songTitles : [];
+        const freshTitle = currentTitles.find((t) => !baselineTitles.has(t)) || null;
         const hasFreshTrack = baselineSongCount !== null && typeof s.songCount === 'number'
-          ? (!s.generating && s.songCount > baselineSongCount)
+          ? (!s.generating && (Boolean(freshTitle) || s.songCount > baselineSongCount))
           : Boolean(s.ready);
         if (hasFreshTrack) {
+          if (freshTitle) job.title = freshTitle;
           ready = true;
           break;
         }
@@ -732,12 +744,15 @@ export class FlowMusicAdapter {
    * @returns {Promise<any>}
    */
   async _downloadAndFinalize({ format, outDir, timeoutMs, job, redactedCount = 0 }) {
-    // Snapshot how many song cards already exist in this chat thread before submitting
+    // Snapshot how many song cards and titles already exist in this chat thread before submitting
     // so an older song on a reused /session/ page is never mistaken for the new generation.
     const baselineCheck = await this._eval(MUSIC_READY_EXPR);
     const baselineSongCount = baselineCheck && typeof baselineCheck.songCount === 'number'
       ? baselineCheck.songCount
       : null;
+    const baselineTitles = new Set(
+      baselineCheck && Array.isArray(baselineCheck.songTitles) ? baselineCheck.songTitles : []
+    );
 
     const canTrustedClick = typeof this.cdpClient.clickAt === 'function';
     try { await this.cdpClient.setDownloadBehavior(outDir); } catch { /* noop */ }
